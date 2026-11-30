@@ -1,32 +1,43 @@
 package main
 
 import (
+	"database/sql"
 	"errors"
 	"log"
 	"net/http"
+	"net/url"
 	"time"
 
+	_ "github.com/lib/pq"
+
 	"github.com/mikail-tommard/TicketDrop/internal/adapters/httpapi"
-	"github.com/mikail-tommard/TicketDrop/internal/adapters/memory"
-	"github.com/mikail-tommard/TicketDrop/internal/domain"
+	"github.com/mikail-tommard/TicketDrop/internal/adapters/repository"
+	"github.com/mikail-tommard/TicketDrop/internal/platform/config"
 	"github.com/mikail-tommard/TicketDrop/internal/usecase"
 )
 
 func main() {
-	conserts := make(map[int]*domain.Concert, 0)
+	cfg := config.New()
 
-	concert, err := domain.NewConcert(1, 10, 10, "Вечер джаза", "Концерт в пятницу")
+	dsn := url.URL{
+		Scheme:   "postgres",
+		User:     url.UserPassword(cfg.DBUser, cfg.DBPassword),
+		Host:     "localhost:5433",
+		Path:     "/" + cfg.DB,
+		RawQuery: "sslmode=disable",
+	}
+	db, err := sql.Open("postgres", dsn.String())
 	if err != nil {
-		log.Fatalf("не удалось создать демоконцерт: %v", err)
+		log.Fatalf("error DB: %v", err)
 	}
 
-	conserts[concert.ID()] = concert
-
-	repo := memory.NewMemory(conserts)
+	repo := repository.NewDB(db)
 
 	svc := usecase.NewService(repo)
 
-	api := httpapi.New(svc)
+	api := httpapi.New(svc, map[string]string{
+		cfg.TicketDropBuyerToken: "buyer-1",
+	})
 
 	server := &http.Server{
 		Addr:              ":8080",

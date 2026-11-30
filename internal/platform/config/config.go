@@ -7,18 +7,20 @@ import (
 )
 
 type Config struct {
-	DBPassword string
-	DBUser     string
-	DB         string
+	DBPassword           string
+	DBUser               string
+	DB                   string
+	TicketDropBuyerToken string
 }
 
 func New() *Config {
 	_ = godotenv.Load()
 
 	return &Config{
-		DBPassword: getEnv("POSTGRES_PASSWORD", ""),
-		DBUser:     "POSTGRES_USER",
-		DB:         "POSTGRES_DB",
+		DBPassword:           getEnv("POSTGRES_PASSWORD", ""),
+		DBUser:               getEnv("POSTGRES_USER", ""),
+		DB:                   getEnv("POSTGRES_DB", ""),
+		TicketDropBuyerToken: getEnv("TICKETDROP_BUYER_TOKEN", ""),
 	}
 }
 
