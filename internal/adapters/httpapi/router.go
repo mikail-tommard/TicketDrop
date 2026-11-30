@@ -37,7 +37,8 @@ func (a *Api) Routes() http.Handler {
 
 	mux.HandleFunc("GET /livez", a.HandlerLivez)
 	mux.HandleFunc("GET /concerts/{id}", a.GetConcertByID)
-	mux.HandleFunc("POST /concerts/{id}/reservations", a.CreateReservation)
+	mux.Handle("POST /concerts/{id}/reservations", a.requireBuyer(http.HandlerFunc(a.CreateReservation)))
+	mux.Handle("GET /reservations/{id}", a.requireBuyer(http.HandlerFunc(a.GetReservation)))
 
 	return mux
 }

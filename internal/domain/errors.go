@@ -11,7 +11,8 @@ var (
 
 	ErrConcertNotFound = errors.New("Concert not found")
 
-	ErrAlreadyBookerd = errors.New("Already booked")
-	ErrKey            = errors.New("Key invalid")
-	ErrSoldOut        = errors.New("no available seats")
+	ErrAlreadyBookerd      = errors.New("Already booked")
+	ErrKey                 = errors.New("Key invalid")
+	ErrSoldOut             = errors.New("no available seats")
+	ErrReservationNotFound = errors.New("Reservation not found")
 )

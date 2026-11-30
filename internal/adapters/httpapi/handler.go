@@ -43,13 +43,7 @@ func (a *Api) GetConcertByID(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *Api) CreateReservation(w http.ResponseWriter, r *http.Request) {
-	parts := strings.Fields(r.Header.Get("Authorization"))
-	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
-		writeJSON(w, http.StatusUnauthorized, "invalud authorization")
-		return
-	}
-
-	buyerID, ok := a.buyersByToken[parts[1]]
+	buyerID, ok := buyerIDFromContext(r.Context())
 	if !ok {
 		writeJSON(w, http.StatusUnauthorized, "invalid authorization")
 		return
@@ -92,4 +86,34 @@ func (a *Api) CreateReservation(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusCreated, responce)
 
+}
+
+func (a *Api) GetReservation(w http.ResponseWriter, r *http.Request) {
+	buyerID, ok := buyerIDFromContext(r.Context())
+	if !ok {
+		writeJSON(w, http.StatusUnauthorized, "invalid authorization")
+		return
+	}
+
+	id := r.PathValue("id")
+	if id == "" {
+		writeJSON(w, http.StatusBadRequest, "invalid request")
+		return
+	}
+
+	reservation, err := a.svc.GetReservation(r.Context(), id, buyerID)
+	if err != nil {
+		if errors.Is(err, domain.ErrReservationNotFound) {
+			writeJSON(w, http.StatusNotFound, "Бронь не найдена")
+			return
+		}
+		writeJSON(w, http.StatusInternalServerError, "Не удалось получить бронь")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, ReservationResponce{
+		ID:        reservation.ID(),
+		Status:    reservation.Status(),
+		ExpiresAt: reservation.ExpiresAt(),
+	})
 }

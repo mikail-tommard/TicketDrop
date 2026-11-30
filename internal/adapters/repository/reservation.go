@@ -74,3 +74,28 @@ func (r *Repo) CreateReservation(ctx context.Context, reservation *domain.Reserv
 
 	return domain.FromStorageReservation(id, buyerID, status, concertID, expiresAt), tx.Commit()
 }
+
+func (r *Repo) GetReservationByID(ctx context.Context, id string) (*domain.Reservation, error) {
+	const q = `
+		SELECT id, concert_id, buyer_id, status, expires_at
+		FROM reservations
+		WHERE id = $1
+	`
+
+	var (
+		rId       string
+		concertId int
+		buyerId   string
+		status    domain.ReservationStatus
+		expiresAt time.Time
+	)
+
+	err := r.db.QueryRowContext(ctx, q, id).Scan(&rId, &concertId, &buyerId, &status, &expiresAt)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, domain.ErrReservationNotFound
+		}
+		return nil, err
+	}
+	return domain.FromStorageReservation(rId, buyerId, status, concertId, expiresAt), nil
+}

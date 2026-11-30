@@ -12,7 +12,7 @@ type Repo interface {
 	GetConcertByID(ctx context.Context, id int) (*domain.Concert, error)
 
 	CreateReservation(ctx context.Context, reservation *domain.Reservation, key string) (*domain.Reservation, error)
-	// GetReservationByID(cxt context.Context, id string) (*domain.Reservation, error)
+	GetReservationByID(cxt context.Context, id string) (*domain.Reservation, error)
 }
 
 type ReservationInput struct {
@@ -56,4 +56,15 @@ func (s *Service) CreateReservation(ctx context.Context, reservation Reservation
 	}
 
 	return res, nil
+}
+
+func (s *Service) GetReservation(ctx context.Context, id, buyerID string) (*domain.Reservation, error) {
+	reservation, err := s.repo.GetReservationByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if reservation.BuyerID() != buyerID {
+		return nil, domain.ErrReservationNotFound
+	}
+	return reservation, nil
 }
