@@ -15,4 +15,5 @@ var (
 	ErrKey                 = errors.New("Key invalid")
 	ErrSoldOut             = errors.New("no available seats")
 	ErrReservationNotFound = errors.New("Reservation not found")
+	ErrReservationExpired  = errors.New("Reservation expired")
 )

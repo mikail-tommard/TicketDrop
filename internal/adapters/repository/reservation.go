@@ -76,12 +76,43 @@ func (r *Repo) CreateReservation(ctx context.Context, reservation *domain.Reserv
 }
 
 func (r *Repo) GetReservationByID(ctx context.Context, id string) (*domain.Reservation, error) {
-	const q = `
-		SELECT id, concert_id, buyer_id, status, expires_at
-		FROM reservations
-		WHERE id = $1
-	`
+	return scanReservation(r.db.QueryRowContext(ctx, selectReservationByID, id))
+}
 
+const selectReservationByID = `
+	SELECT id, concert_id, buyer_id, status, expires_at
+	FROM reservations
+	WHERE id = $1
+`
+
+// UpdateReservationStatus runs update with the reservation row locked.
+func (r *Repo) UpdateReservationStatus(ctx context.Context, id string, update func(*domain.Reservation) error) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	reservation, err := scanReservation(tx.QueryRowContext(ctx, selectReservationByID+" FOR UPDATE", id))
+	if err != nil {
+		return err
+	}
+
+	previousStatus := reservation.Status()
+	if err := update(reservation); err != nil {
+		return err
+	}
+	if reservation.Status() != previousStatus {
+		_, err := tx.ExecContext(ctx, "UPDATE reservations SET status = $1 WHERE id = $2", reservation.Status(), id)
+		if err != nil {
+			return err
+		}
+	}
+
+	return tx.Commit()
+}
+
+func scanReservation(row *sql.Row) (*domain.Reservation, error) {
 	var (
 		rId       string
 		concertId int
@@ -90,7 +121,7 @@ func (r *Repo) GetReservationByID(ctx context.Context, id string) (*domain.Reser
 		expiresAt time.Time
 	)
 
-	err := r.db.QueryRowContext(ctx, q, id).Scan(&rId, &concertId, &buyerId, &status, &expiresAt)
+	err := row.Scan(&rId, &concertId, &buyerId, &status, &expiresAt)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, domain.ErrReservationNotFound

@@ -50,6 +50,20 @@ func (r *Reservation) ConcertID() int {
 func (r *Reservation) Status() ReservationStatus {
 	return r.status
 }
+func (r *Reservation) SetStatus(status ReservationStatus) {
+	r.status = status
+}
 func (r *Reservation) ExpiresAt() time.Time {
 	return r.expiresAt
+}
+
+func (r *Reservation) Confirm(now time.Time) error {
+	if r.Status() == ReservationConfirmed {
+		return nil
+	}
+	if r.Status() == ReservationExpired || !now.Before(r.ExpiresAt()) {
+		return ErrReservationExpired
+	}
+	r.SetStatus(ReservationConfirmed)
+	return nil
 }

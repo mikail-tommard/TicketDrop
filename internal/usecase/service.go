@@ -13,6 +13,7 @@ type Repo interface {
 
 	CreateReservation(ctx context.Context, reservation *domain.Reservation, key string) (*domain.Reservation, error)
 	GetReservationByID(cxt context.Context, id string) (*domain.Reservation, error)
+	UpdateReservationStatus(ctx context.Context, id string, update func(*domain.Reservation) error) error
 }
 
 type ReservationInput struct {
@@ -67,4 +68,13 @@ func (s *Service) GetReservation(ctx context.Context, id, buyerID string) (*doma
 		return nil, domain.ErrReservationNotFound
 	}
 	return reservation, nil
+}
+
+func (s *Service) ConfirmReservation(ctx context.Context, id, buyerID string) error {
+	return s.repo.UpdateReservationStatus(ctx, id, func(reservation *domain.Reservation) error {
+		if reservation.BuyerID() != buyerID {
+			return domain.ErrReservationNotFound
+		}
+		return reservation.Confirm(time.Now())
+	})
 }
