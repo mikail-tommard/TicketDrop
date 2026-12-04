@@ -117,3 +117,34 @@ func (a *Api) GetReservation(w http.ResponseWriter, r *http.Request) {
 		ExpiresAt: reservation.ExpiresAt(),
 	})
 }
+
+func (a *Api) ConfirmReservation(w http.ResponseWriter, r *http.Request) {
+	buyerID, ok := buyerIDFromContext(r.Context())
+	if !ok {
+		writeJSON(w, http.StatusUnauthorized, "invalid authorization")
+		return
+	}
+
+	id := r.PathValue("id")
+	if id == "" {
+		writeJSON(w, http.StatusBadRequest, "invalid request")
+		return
+	}
+
+	err := a.svc.ConfirmReservation(r.Context(), id, buyerID)
+	if err != nil {
+		switch {
+		case errors.Is(err, domain.ErrReservationExpired):
+			writeJSON(w, http.StatusConflict, "Срок брони истёк")
+		case errors.Is(err, domain.ErrReservationNotFound):
+			writeJSON(w, http.StatusNotFound, "Бронь не найдена")
+		default:
+			writeJSON(w, http.StatusInternalServerError, "Не удалось подтвердить бронь")
+		}
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]domain.ReservationStatus{
+		"status": domain.ReservationConfirmed,
+	})
+}
