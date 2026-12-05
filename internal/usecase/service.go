@@ -67,6 +67,9 @@ func (s *Service) GetReservation(ctx context.Context, id, buyerID string) (*doma
 	if reservation.BuyerID() != buyerID {
 		return nil, domain.ErrReservationNotFound
 	}
+	if reservation.Status() == domain.ReservationHeld && !time.Now().Before(reservation.ExpiresAt()) {
+		reservation.SetStatus(domain.ReservationExpired)
+	}
 	return reservation, nil
 }
 

@@ -112,6 +112,38 @@ func (r *Repo) UpdateReservationStatus(ctx context.Context, id string, update fu
 	return tx.Commit()
 }
 
+func (r *Repo) ExpireReservations(ctx context.Context, limit int) error {
+	const query = `
+		WITH candidates AS (
+			SELECT id
+			FROM reservations
+			WHERE status = 'held' AND expires_at <= now()
+			ORDER BY expires_at, id
+			LIMIT $1
+			FOR UPDATE SKIP LOCKED
+		),
+		expired AS (
+			UPDATE reservations AS r
+			SET status = 'expired'
+			FROM candidates AS c
+			WHERE r.id = c.id
+			RETURNING r.concert_id
+		),
+		returned_seats AS (
+			SELECT concert_id, COUNT(*) AS seats
+			FROM expired
+			GROUP BY concert_id
+		)
+		UPDATE concerts AS c
+		SET available = c.available + s.seats
+		FROM returned_seats AS s
+		WHERE c.id = s.concert_id
+	`
+
+	_, err := r.db.ExecContext(ctx, query, limit)
+	return err
+}
+
 func scanReservation(row *sql.Row) (*domain.Reservation, error) {
 	var (
 		rId       string
