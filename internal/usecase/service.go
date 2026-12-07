@@ -16,6 +16,11 @@ type Repo interface {
 	UpdateReservationStatus(ctx context.Context, id string, update func(*domain.Reservation) error) error
 }
 
+type ConcertCache interface {
+	Get(ctx context.Context, id int) (concert *domain.Concert, found bool, err error)
+	Set(ctx context.Context, concert *domain.Concert) error
+}
+
 type ReservationInput struct {
 	ID        string
 	ConcertID int
