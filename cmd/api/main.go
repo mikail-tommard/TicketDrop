@@ -10,8 +10,10 @@ import (
 	"time"
 
 	_ "github.com/lib/pq"
+	goredis "github.com/redis/go-redis/v9"
 
 	"github.com/mikail-tommard/TicketDrop/internal/adapters/httpapi"
+	"github.com/mikail-tommard/TicketDrop/internal/adapters/redis"
 	"github.com/mikail-tommard/TicketDrop/internal/adapters/repository"
 	"github.com/mikail-tommard/TicketDrop/internal/platform/config"
 	"github.com/mikail-tommard/TicketDrop/internal/usecase"
@@ -38,7 +40,14 @@ func main() {
 	defer cancel()
 	go expireReservations(ctx, repo)
 
-	svc := usecase.NewService(repo)
+	redisClient := goredis.NewClient(&goredis.Options{
+		Addr:                  "127.0.0.1:6379",
+		ContextTimeoutEnabled: true,
+	})
+	defer redisClient.Close()
+
+	cache := redis.NewConcertCache(redisClient)
+	svc := usecase.NewService(repo, cache)
 
 	api := httpapi.New(svc, map[string]string{
 		cfg.TicketDropBuyerToken: "buyer-1",

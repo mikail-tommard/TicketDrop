@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"log"
 	"strings"
 	"time"
 
@@ -30,17 +31,47 @@ type ReservationInput struct {
 }
 
 type Service struct {
-	repo Repo
+	repo  Repo
+	cache ConcertCache
 }
 
-func NewService(repo Repo) *Service {
+func NewService(repo Repo, cache ConcertCache) *Service {
 	return &Service{
-		repo: repo,
+		repo:  repo,
+		cache: cache,
 	}
 }
 
 func (s *Service) GetConcertByID(ctx context.Context, id int) (*domain.Concert, error) {
-	return s.repo.GetConcertByID(ctx, id)
+	const cacheTimeout = 100 * time.Millisecond
+
+	readCtx, cancelRead := context.WithTimeout(ctx, cacheTimeout)
+	cached, found, err := s.cache.Get(readCtx, id)
+	cancelRead()
+
+	if err == nil && found {
+		return cached, nil
+	}
+
+	if err != nil {
+		log.Printf("Ошибка чтения карточки %d из Redis: %v", id, err)
+	} else {
+		log.Printf("Карточка %d отсутствует в кэше", id)
+	}
+
+	concert, err := s.repo.GetConcertByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	writeCtx, cancelWrite := context.WithTimeout(ctx, cacheTimeout)
+	defer cancelWrite()
+
+	if err := s.cache.Set(writeCtx, concert); err != nil {
+		log.Printf("Ошибка записи карточки %d в Redis: %v", id, err)
+	}
+
+	return concert, nil
 }
 
 func (s *Service) CreateReservation(ctx context.Context, reservation ReservationInput, key string) (*domain.Reservation, error) {
