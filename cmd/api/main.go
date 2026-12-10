@@ -38,15 +38,15 @@ func main() {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go expireReservations(ctx, repo)
 
 	redisClient := goredis.NewClient(&goredis.Options{
 		Addr:                  "127.0.0.1:6379",
 		ContextTimeoutEnabled: true,
 	})
 	defer redisClient.Close()
-
 	cache := redis.NewConcertCache(redisClient)
+	go expireReservations(ctx, repo, cache)
+
 	svc := usecase.NewService(repo, cache)
 
 	api := httpapi.New(svc, map[string]string{
@@ -68,7 +68,7 @@ func main() {
 	}
 }
 
-func expireReservations(ctx context.Context, repo *repository.Repo) {
+func expireReservations(ctx context.Context, repo *repository.Repo, cache usecase.ConcertCache) {
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
 
@@ -77,11 +77,21 @@ func expireReservations(ctx context.Context, repo *repository.Repo) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			queryCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
-			err := repo.ExpireReservations(queryCtx, 100)
-			cancel()
+			queryCtx, cancelQuery := context.WithTimeout(ctx, 3*time.Second)
+			concertIDs, err := repo.ExpireReservations(queryCtx, 100)
+			cancelQuery()
 			if err != nil {
 				log.Printf("Не удалось очистить просроченные брони: %v", err)
+				continue
+			}
+
+			for _, id := range concertIDs {
+				cacheCtx, cancelCache := context.WithTimeout(ctx, 100*time.Millisecond)
+				err := cache.Delete(cacheCtx, id)
+				cancelCache()
+				if err != nil {
+					log.Printf("Ошибка удаления карточки %d из Redis: %v", id, err)
+				}
 			}
 		}
 	}
