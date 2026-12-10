@@ -17,9 +17,12 @@ type Repo interface {
 	UpdateReservationStatus(ctx context.Context, id string, update func(*domain.Reservation) error) error
 }
 
+const cacheTimeout = 100 * time.Millisecond
+
 type ConcertCache interface {
 	Get(ctx context.Context, id int) (concert *domain.Concert, found bool, err error)
 	Set(ctx context.Context, concert *domain.Concert) error
+	Delete(ctx context.Context, id int) error
 }
 
 type ReservationInput struct {
@@ -43,8 +46,6 @@ func NewService(repo Repo, cache ConcertCache) *Service {
 }
 
 func (s *Service) GetConcertByID(ctx context.Context, id int) (*domain.Concert, error) {
-	const cacheTimeout = 100 * time.Millisecond
-
 	readCtx, cancelRead := context.WithTimeout(ctx, cacheTimeout)
 	cached, found, err := s.cache.Get(readCtx, id)
 	cancelRead()
@@ -90,6 +91,14 @@ func (s *Service) CreateReservation(ctx context.Context, reservation Reservation
 	res, err := s.repo.CreateReservation(ctx, booking, key)
 	if err != nil {
 		return nil, err
+	}
+
+	deleteCtx, cancelDelete := context.WithTimeout(ctx, cacheTimeout)
+	defer cancelDelete()
+
+	concertID := res.ConcertID()
+	if err := s.cache.Delete(deleteCtx, concertID); err != nil {
+		log.Printf("Ошибка удаления карточки %d из Redis: %v", concertID, err)
 	}
 
 	return res, nil

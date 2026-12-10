@@ -71,3 +71,7 @@ func (c *ConcertCache) Set(ctx context.Context, concert *domain.Concert) error {
 
 	return c.client.Set(ctx, concertKey(cached.ID), data, concertTTL).Err()
 }
+
+func (c *ConcertCache) Delete(ctx context.Context, id int) error {
+	return c.client.Del(ctx, concertKey(id)).Err()
+}
