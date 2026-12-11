@@ -102,8 +102,37 @@ func (r *Repo) UpdateReservationStatus(ctx context.Context, id string, update fu
 	if err := update(reservation); err != nil {
 		return err
 	}
-	if reservation.Status() != previousStatus {
-		_, err := tx.ExecContext(ctx, "UPDATE reservations SET status = $1 WHERE id = $2", reservation.Status(), id)
+
+	newStatus := reservation.Status()
+	if newStatus != previousStatus {
+		_, err := tx.ExecContext(ctx,
+			`UPDATE reservations SET status = $1 WHERE id = $2`,
+			newStatus, id,
+		)
+		if err != nil {
+			return err
+		}
+	}
+
+	if previousStatus == domain.ReservationHeld && newStatus == domain.ReservationConfirmed {
+		_, err := tx.ExecContext(ctx, `
+			WITH event AS (
+				SELECT gen_random_uuid() as id, statement_timestamp() AS occurred_at
+			)
+			INSERT INTO outbox (id, event_type, payload, created_at)
+			SELECT
+				event.id,
+				'reservation.confirmed.v1',
+				json_build_object(
+					'event_id', event.id,
+					'reservation_id', $1::uuid,
+					'concert_id', $2::integer,
+					'occurred_at', event.occurred_at,
+					'version', 1
+					),
+					event.occurred_at
+			FROM event
+		`, reservation.ID(), reservation.ConcertID())
 		if err != nil {
 			return err
 		}
