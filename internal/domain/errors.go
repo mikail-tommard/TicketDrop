@@ -16,4 +16,6 @@ var (
 	ErrSoldOut             = errors.New("no available seats")
 	ErrReservationNotFound = errors.New("Reservation not found")
 	ErrReservationExpired  = errors.New("Reservation expired")
+
+	ErrTicketNotFound = errors.New("ticket not found")
 )

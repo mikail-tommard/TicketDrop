@@ -15,6 +15,9 @@ type Repo interface {
 	CreateReservation(ctx context.Context, reservation *domain.Reservation, key string) (*domain.Reservation, error)
 	GetReservationByID(cxt context.Context, id string) (*domain.Reservation, error)
 	UpdateReservationStatus(ctx context.Context, id string, update func(*domain.Reservation) error) error
+
+	CreateTicket(ctx context.Context, ticket *domain.Ticket) error
+	GetTicketByReservationID(ctx context.Context, reservationID string) (*domain.Ticket, error)
 }
 
 const cacheTimeout = 100 * time.Millisecond
@@ -125,4 +128,10 @@ func (s *Service) ConfirmReservation(ctx context.Context, id, buyerID string) er
 		}
 		return reservation.Confirm(time.Now())
 	})
+}
+
+func (s *Service) CreateTicket(ctx context.Context, reservationID string) error {
+	ticket := domain.NewTicket("", reservationID, time.Time{})
+
+	return s.repo.CreateTicket(ctx, ticket)
 }
